@@ -204,6 +204,22 @@ module3_app = graph.compile()
 ## 출력
 `schema_examples.md` 파일의 Module 3 출력예시 참조
 
+## module3_evidence 연결 (2026-11-23)
+`modules/module3_evidence/`(INTEGRATE.md·README.md, 프롬프트는 측정된 그대로 고정)가 Module 3에 다섯 지점으로 붙는다.
+각 지점은 환경 스위치를 갖고, 스위치를 끄면 이전 코드 경로가 그대로 돈다. 상태 규칙(`determine_status`)과 순위는 바뀌지 않는다.
+
+| 스위치 | 기본 | 지점 | 동작 |
+|---|---|---|---|
+| `MODULE3_VERIFIER` | `whole_record` | `verify_with_emr` → `_verify_whole_record` | 진단의 전 기준과 전체 기록을 한 요청에 넣어 두 번 판정(`record_judge.judge_candidate`). 두 실행이 일치하고 인용이 원문에 그대로 있는 판정만 서고, 기각을 결정하는 전제·필수 기준의 반박은 반대 질문을 두 번 더 거쳐야 선다. 이 경로에서는 `_recheck_refutations`와 `refute_requires`를 쓰지 않는다. 기록이 컨텍스트를 넘으면(`RecordTooLong`, 요청 전에 발생) 그 진단만 문서별 경로(`per_document`)로 돌고 branches/에 `verifier_fallback`을 남긴다. 행 전체는 branch state `record_rows`와 06_verification_log의 `rows`(`verifier: "whole_record"`, `documents_supplied`는 기록 전 문서, history 한 단계)에 남는다. `run_errors`가 있는 행은 진단당 한 줄로 05_branch_errors에. |
+| (스위치 없음) | — | `build_workup_gap` | `record_rows`가 있으면 모델 호출 없이 `record_judge.workup_lines`: 검사 결과가 없는(not_done) 기준마다 한 줄, 범주 순(확진 검사가 먼저). `missing_item`=검사, `recommended_action`=`Obtain: <검사>`, 새 필드 `WorkupGap.category`. 기록이 다루지 않거나 두 실행이 갈린 기준은 줄을 만들지 않는다. |
+| `MODULE3_STANDARD_NAME` | `on` | `_fetch_web_criteria` | `ddx` 소스에서 진단명으로 찾은 기준이 없을 때(검색 실패 포함) 표준 질환명(두 실행 일치 + MONDO 또는 SNOMED CT 정확 일치)으로 재검색하고 적합성을 두 번 묻는다. 빌린 기준은 지지·순위·workup에만 쓰이고 기각도 supported 판정도 하지 못한다(결정 범주를 specific으로 바꿔 넘김, 규칙 없음). 진단명은 바뀌지 않는다. 시도한 결과 전체는 02_criteria_log의 `standard_name`(없으면 null, 호출 실패면 `{"error"}`). vignette는 `Send` payload `verify_vignette`로 각 분기에 전달된다(파일이 없으면 ""). |
+| `MODULE3_DECLINE_NOTE` | `on` | `reports/render_report.py` 기각 섹션 | 섹션 설명을 `record_judge.DECLINE_NOTE_KO`("정의된 필수 조건 또는 전제 조건이 기록에서 충족되지 않은 진단… 의학적으로 배제되었다는 뜻은 아님")로. 기각 규칙 자체는 그대로. Narrative 단계는 이 트리에 없다. |
+| `MODULE3_CASE_PROFILES` | `off` | `run.py` `_case_profiles`, 그래프 밖 | 실행이 끝난 뒤, 최종 목록 가운데 여전히 기준이 없는 진단에 대해 증례보고 프로필을 만들어 기록과 대조(`case_profile.run_patient`) → `09_case_profiles.json`(해당 진단이 없으면 `[]`). `--limit` 실행에선 건너뛴다. 새 진단은 약 2 request-hours, 프로필은 `embeddings/case_profiles/`에 진단명으로 보관·재사용. 리포트에 "증례보고 프로필" 섹션으로 표시. |
+
+의존: `data_prep/mondo.json`, `modules/module3_deterministic/snomed.py` + `data_prep/snomed_*.csv`(SNOMED CT 라이선스 콘텐츠, `data_prep/extract_snomed_disorders.py`로 로컬 생성, 커밋 금지).
+둘 다 없으면 표준명 단계는 아무 이름도 제안하지 않는다. 모든 요청은 `get_llm()`의 클라이언트로 `LLM_BACKEND` 호스트에 가며
+`MODULE3_VERIFIER_BACKEND`는 적용되지 않는다. 단독 점검: `uv run python -m modules.module3_evidence.run <PID>`.
+
 ## 설계상 열린 이슈
 1. StatPearls: 진단명 기반 검색 가능한 엔드포인트 미확보 (스크래핑 vs MCP 여부 포함) — 확보 전까지 2개 사이트만 사용
 2. MedlinePlus/Merck 중 우선 Merch 검색 후 없을 경우 MedlinePlus 

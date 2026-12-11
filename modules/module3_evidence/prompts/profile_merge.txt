@@ -1,0 +1,9 @@
+Below are findings taken from several published case reports of one diagnosis, each with an id that
+begins with its report (P1, P2, ...). Group them into the features a clinician could look for in another patient
+suspected of that diagnosis.
+- Findings that are the same clinical observation form one feature, even when the reports word them differently,
+  measure them in different specimens or name different preparations of the same agent.
+- Word each feature at the level at which it recurs across the reports. The reports may differ from the diagnosis
+  named below in cause or setting; word an exposure at the level they share with that diagnosis.
+- Every id belongs to exactly one feature. A finding no other report shares stays a feature of its own.
+Output the JSON only.

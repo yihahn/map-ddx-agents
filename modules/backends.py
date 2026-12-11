@@ -31,9 +31,12 @@ BACKENDS: dict[str, Backend] = {
         base_url=os.environ.get("QWEN38_GPU200_URL", "http://gpu200.mi2rl.co:8002/v1"),
         model=os.environ.get("QWEN38_GPU200_MODEL", "Qwen/Qwen3.8-27B"),
         api_key=os.environ.get("QWEN38_GPU200_API_KEY", "infer"),
-        min_interval=0.0,
-        concurrency=12,
-        context=98304,
+        # QWEN38_GPU200_MIN_INTERVAL: spacing for another host put in this slot that rate-limits (the DeepSeek nginx).
+        min_interval=float(os.environ.get("QWEN38_GPU200_MIN_INTERVAL", "0")),
+        # QWEN38_GPU200_CONCURRENCY: the share a run may take when the host is shared (2026-11-24: :8001, 8 of 16).
+        concurrency=int(os.environ.get("QWEN38_GPU200_CONCURRENCY", "12")),
+        # QWEN38_GPU200_CONTEXT: another host put in this slot (realdata/run_real_case.py --llm-env) brings its own length.
+        context=int(os.environ.get("QWEN38_GPU200_CONTEXT", "98304")),
     ),
     # The same model behind nginx on infer:11239. It answers 429 past a burst of 6-8 and then about
     # one request per 6 seconds (see throttle.py), so it is usable only spaced and two at a time.
@@ -54,6 +57,18 @@ BACKENDS: dict[str, Backend] = {
         min_interval=0.0,
         concurrency=2,
         context=0,
+    ),
+    # Qwen3.8-Flash-Next-FP8 on the nhn (KHIS) vLLM, reached through an SSH tunnel (user PC ->
+    # gpu-cluster -> host container qwen38-tunnel) at 192.168.45.56:18000; no key. Measured
+    # 2026-11-18: aggregate throughput still rising at 24 in flight, but the host is shared with
+    # the HyperAgents/AgentFactory runs, so each map-ddx worker takes 6.
+    "q38n": Backend(
+        base_url=os.environ.get("Q38N_URL", "http://192.168.45.56:18000/v1"),
+        model="qwen38-flash-next",
+        api_key="EMPTY",
+        min_interval=0.0,
+        concurrency=int(os.environ.get("Q38N_MAP_CONCURRENCY", "6")),
+        context=262144,
     ),
 }
 

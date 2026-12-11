@@ -6,6 +6,7 @@ from langfuse.langchain import CallbackHandler
 
 from ..backends import ACTIVE, BACKENDS, REASONING_EFFORT, THINKING
 from ..throttle import llm_http_client
+from ..thinking_fallback import ThinkingFallbackChatOpenAI
 
 # Input: none (reads LLM/Langfuse credentials from the repo-root .env). Output: a shared
 # ChatOpenAI client bound to the self-hosted LLM endpoint, and a Langfuse CallbackHandler
@@ -15,7 +16,8 @@ from ..throttle import llm_http_client
 # so every node/run script shares the same configured instances. get_llm() pins an explicit
 # request timeout and retry count: the openai SDK defaults to a 600-second read timeout with 2
 # retries, so a single dropped response stalls one branch for up to 30 minutes with no error.
-# backend selects which self-hosted model to talk to, so one node can use a different one.
+# backend selects which self-hosted model to talk to, so one node can use a different one; max_tokens
+# (None = host default) is the answer budget module3_evidence/llm_call.py asks for per structured call.
 
 
 load_dotenv()
@@ -56,13 +58,14 @@ _THINKING = {"chat_template_kwargs": {"enable_thinking": True}} | (
 Langfuse()
 
 
-def get_llm(temperature: float = 0.0, backend: str = DEFAULT_BACKEND) -> ChatOpenAI:
+def get_llm(temperature: float = 0.0, backend: str = DEFAULT_BACKEND, max_tokens: int | None = None) -> ChatOpenAI:
     host = BACKENDS[backend]
-    return ChatOpenAI(
+    return ThinkingFallbackChatOpenAI(
         model=host.model,
         base_url=host.base_url,
         api_key=host.api_key,
         temperature=temperature,
+        max_tokens=max_tokens,
         http_client=llm_http_client(_REQUEST_TIMEOUT, host.min_interval),
         # Passed again here because the client's own timeout is not what applies: the openai SDK
         # sends a timeout with every request, and ChatOpenAI's default of None means none at all.

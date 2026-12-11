@@ -12,6 +12,7 @@ from pydantic import BaseModel
 from schema import DDxItem, Evidence, WorkupGap
 
 from . import criteria_ddx, criteria_extract, criteria_literature, criteria_web
+from ..module3_evidence import record_judge, standard_name
 from .criteria import fetch_reference_text
 from .embed import group_by_similarity
 from .emr import TOP_K, attribute_doc, load_document, rank_documents
@@ -35,6 +36,11 @@ from .medication import find_exposure_mentions, load_medications
 # the loop made (-> 06), so a run says not just what it concluded but how much of the record it read
 # to get there. The per-diagnosis fields live in a subgraph state, not Module3State, because
 # parallel Send branches writing the same top-level channel raise InvalidUpdateError.
+# Three switches connect modules/module3_evidence (INTEGRATE.md): MODULE3_VERIFIER=whole_record
+# (default) judges all of a diagnosis's criteria against the whole record in one request asked
+# twice (record_judge), falling back to the per-document walk when the record does not fit;
+# MODULE3_STANDARD_NAME=on (default) repeats an empty "ddx" criteria search under the disease's
+# standard name (standard_name); with each switch off the code path of before runs unchanged.
 
 MAX_REFERENCE_CHARS = 20000
 
@@ -72,6 +78,16 @@ VERIFIER_BACKEND = os.environ.get("MODULE3_VERIFIER_BACKEND", DEFAULT_BACKEND)
 # Merck-then-StatPearls scrape with its verbatim-statement prompt, kept so the runs behind the
 # v1/v2 reports can be reproduced; "web" is kept for the runs up to 2026-10-16.
 CRITERIA_SOURCE = os.environ.get("MODULE3_CRITERIA_SOURCE", "ddx")
+# How criteria are judged against the record (modules/module3_evidence/INTEGRATE.md §1).
+# "whole_record" (the default since 2026-11-23) hands the whole record and every criterion of the
+# diagnosis to record_judge.judge_candidate: two runs that must agree, a verbatim-quote check and a
+# counter-evidence check on each decline-deciding refutation replace _recheck_refutations and
+# refute_requires. "per_document" is the walk over ranked documents below, kept unchanged.
+VERIFIER_MODE = os.environ.get("MODULE3_VERIFIER", "whole_record")
+# Whether an empty "ddx" criteria search is repeated under the disease's standard name
+# (INTEGRATE.md §3): "on" (default) or "off". The borrowed criteria support, rank and give workup
+# lines but never decline the diagnosis and never mark it supported (standard_name.borrowed_criteria).
+STANDARD_NAME = os.environ.get("MODULE3_STANDARD_NAME", "on")
 # The criterion categories whose refutation declines a diagnosis (see determine_status): without a
 # precondition the criteria do not apply, and without a necessary finding the diagnosis cannot be
 # made. A refuted exclusion criterion (another cause shown) no longer declines (2026-10-27): it keeps
@@ -197,10 +213,15 @@ class DDxVerificationState(dict):
 
     verify_patient_id: str
     verify_run_dir: str
+    verify_vignette: str  # the patient's vignette text ("" when the file is missing), for standard_name
     ddx_item: DDxItem
     criteria: Optional[list[Criterion]] = None
     rules: Optional[list[dict]] = None  # the combo and score rules over the criteria's item ids
     verification_result: Optional[VerificationRecord] = None
+    # The rows record_judge.judge_candidate returned, one per criterion, when the whole-record
+    # verifier judged this diagnosis; absent (None) on the per-document path, including the
+    # RecordTooLong fallback. build_workup_gap reads them instead of asking the model.
+    record_rows: Optional[list[dict]] = None
     criteria_log: Annotated[list[dict], operator.add]
     verification_log: Annotated[list[dict], operator.add]
     branch_errors: Annotated[list[dict], operator.add]
@@ -275,6 +296,10 @@ def merge_prelim_ddx(state: Module3State) -> dict:
 
 def route_to_verification(state: Module3State) -> list[Send]:
     """Fan out one verification subgraph per merged diagnosis."""
+    # The vignette (the file _rank_final reads) is passed to every branch rather than read by
+    # each: standard_name tells its fit check the patient's age and sex from it.
+    vignette_path = VIGNETTE_DIR / f"{state['patient_id']}_ddx_vignette_v1.md"
+    vignette = vignette_path.read_text(encoding="utf-8") if vignette_path.exists() else ""
     return [
         Send(
             "verify_ddx",
@@ -282,6 +307,7 @@ def route_to_verification(state: Module3State) -> list[Send]:
                 "ddx_item": item,
                 "verify_patient_id": state["patient_id"],
                 "verify_run_dir": state["run_dir"],
+                "verify_vignette": vignette,
             },
         )
         for item in state["prelim_ddx_list"]
@@ -421,6 +447,26 @@ def _fetch_web_criteria(state: dict) -> dict:
             used = extractions.get(source_doc)
     except Exception as error:  # a failed search or call leaves this diagnosis unverified, not the run
         found, source_doc, detail = [], None, f"criteria search failed: {error}"
+    # A search that found nothing under the diagnosis's own name (a failed one included) is repeated
+    # under the disease's standard name (INTEGRATE.md §3), on the "ddx" source only. The diagnosis
+    # keeps its own name everywhere; alt["criteria"] already carries the categories under which
+    # the borrowed items can neither decline it nor mark it supported, and no rules come with them.
+    alt: dict | None = None
+    alt_error: str | None = None
+    alt_tried = STANDARD_NAME == "on" and CRITERIA_SOURCE == "ddx" and not found
+    if alt_tried:
+        try:
+            alt = standard_name.search_under_standard_name(
+                ddx_item.diagnosis_name, standard_name.patient_line(state.get("verify_vignette") or ""),
+                criteria_ddx.find_criteria, trail=sites)
+        except Exception as error:  # the diagnosis stays without criteria; the log says why
+            alt_error = str(error)
+    if alt and alt["criteria"]:
+        found = [criteria_extract.Item(id=c["item_id"], text=c["text"], category=c["category"],
+                                       checkable_by=c["checkable_by"], refute_requires=c["refute_requires"],
+                                       scope=c["scope"])
+                 for c in alt["criteria"]]
+        source_doc = alt["source_doc"]
     # Every page opened to read criteria from, with what each pass made of it — the ones that
     # yielded nothing or could not be read included, so the log shows where the criteria were
     # looked for and not only where they were found.
@@ -460,6 +506,10 @@ def _fetch_web_criteria(state: dict) -> dict:
         "extractions": {doc: e.meta for doc, e in extractions.items()},
         "sources_checked": sources_checked,
     }
+    # The standard-name search, whole, whenever it was tried: None when no standard name stood,
+    # {"error": ...} when the call itself failed; absent when the own-name search found criteria.
+    if alt_tried:
+        log["standard_name"] = {"error": alt_error} if alt_error is not None else alt
     _write_branch(state["verify_run_dir"], ddx_item.diagnosis_name, {"criteria": log})
     return {"criteria": criteria, "rules": log["rules"], "criteria_log": [log]}
 
@@ -639,6 +689,56 @@ def _recheck_refutations(
     }
 
 
+def _verify_whole_record(state: dict, criteria: list[Criterion]) -> dict:
+    """Judge every criterion against the whole record in one request, asked twice (record_judge).
+
+    record_judge.judge_candidate returns one row per criterion, in order, with a judgement that is
+    already one of supported, refuted, unconfirmed, not_applicable — so determine_status and the
+    ranking read it as they read the per-document walk's. A judgement stands only where its two
+    runs agree and its quote is verbatim in the record; a refuted precondition or necessary
+    criterion is re-examined for counter-evidence twice before it may decline. That replaces
+    _recheck_refutations and refute_requires, which are not applied here. The rows are kept whole
+    in the branch state (record_rows, for build_workup_gap) and in the verification log (rows).
+
+    - raises record_judge.RecordTooLong, before any request, when the record does not fit
+    - returns {"verification_result", "verification_log", "record_rows"[, "branch_errors"]}
+    """
+    ddx_item: DDxItem = state["ddx_item"]
+    documents = record_judge.documents_of(state["verify_patient_id"])
+    rows = record_judge.judge_candidate(ddx_item.diagnosis_name, criteria, documents)
+    verifications = [
+        AttributedVerification(
+            **record_judge.as_pipeline_fields(row), history=[e["doc_id"] for e in row["evidence"]]
+        )
+        for row in rows
+    ]
+    doc_ids = [d["id"] for d in documents]
+    settled = sum(1 for v in verifications if v.judgement != "unconfirmed")
+    # A row whose run_errors is not empty lost a run, an answer or its counter-evidence check to a
+    # failed request; the distinct texts make one branch error for the diagnosis.
+    errors = sorted({text for row in rows for text in row["run_errors"]})
+    history = [{
+        "step": 1, "round": 1, "tool": "whole_record", "input": f"{len(doc_ids)} documents",
+        "doc_ids": doc_ids, "criteria_checked": len(criteria), "criteria_settled": settled,
+        "outcome": "judged" if settled or not errors else "call_failed",
+    }]
+    record = VerificationRecord(
+        diagnosis_name=ddx_item.diagnosis_name, verifications=verifications, history=history
+    )
+    extra: dict = {"record_rows": rows}
+    if errors:
+        extra["branch_errors"] = [{
+            "diagnosis_name": ddx_item.diagnosis_name,
+            "error": "whole-record judgement lost a run, an answer or a counter-evidence check: " + " | ".join(errors),
+        }]
+    _write_branch(state["verify_run_dir"], ddx_item.diagnosis_name, {"verifier": "whole_record"})
+    return _verified(
+        state, record,
+        log_extra={"verifier": "whole_record", "documents_supplied": doc_ids, "rows": rows},
+        **extra,
+    )
+
+
 def verify_with_emr(state: dict) -> dict:
     """Check every criterion against the EMR by a deterministic escalation, not by an agent's choice.
 
@@ -663,6 +763,9 @@ def verify_with_emr(state: dict) -> dict:
     was found rather than by the model's own sense of when to stop.
 
     - returns {"verification_result": VerificationRecord, "verification_log": [dict]}
+
+    Under MODULE3_VERIFIER=whole_record (the default) the judging is _verify_whole_record's, and the
+    walk below runs only for a record too long to be read in one request.
     """
     ddx_item: DDxItem = state["ddx_item"]
     criteria: list[Criterion] = state["criteria"]
@@ -675,6 +778,17 @@ def verify_with_emr(state: dict) -> dict:
                 diagnosis_name=ddx_item.diagnosis_name, verifications=[], history=[]
             ),
         )
+
+    if VERIFIER_MODE == "whole_record":
+        try:
+            return _verify_whole_record(state, criteria)
+        except record_judge.RecordTooLong as too_long:
+            # Raised before any request is sent; the per-document walk below takes this diagnosis,
+            # and the branch file says so.
+            _write_branch(state["verify_run_dir"], ddx_item.diagnosis_name, {
+                "verifier": "per_document",
+                "verifier_fallback": f"whole record too long for one request: {too_long}",
+            })
 
     ranked = {c.text: _rank_for(patient_id, ddx_item.diagnosis_name, c) for c in criteria}
     retrieval = [
@@ -896,10 +1010,13 @@ def _verified(
     record: VerificationRecord,
     attempts=None,
     retrieval: list[dict] | None = None,
+    log_extra: dict | None = None,
     **extra,
 ) -> dict:
-    """Write one branch's verification to disk and hand it to both fan-in nodes."""
-    entry = _log_entry(record, retrieval)
+    """Write one branch's verification to disk and hand it to both fan-in nodes. log_extra adds to,
+    or overrides in, the verification log's row (the whole-record verifier names itself and its
+    rows there, and supplies every document of the record where no retrieval ranked them)."""
+    entry = {**_log_entry(record, retrieval), **(log_extra or {})}
     # The two outputs split rather than overlap. The branch file holds the judgements; the run's
     # audit trail — lookups, documents_supplied, documents_read, retrieval, the loop's step-by-step
     # history — holds how they were reached and lives in 06_verification_log.json. Each judgement
@@ -1331,8 +1448,28 @@ def build_workup_gap(state: dict) -> dict:
     diagnosis names what is actually missing; unconfirmed criteria that need no new test (a history
     detail, an already-answered question) are dropped rather than padded into the list. If the call
     fails the criteria are still reported verbatim, since losing the gap entirely is worse.
+
+    When the whole-record verifier judged this diagnosis (record_rows in the branch state) the
+    gaps come from record_judge.workup_lines with no model call: one line per criterion the record
+    lacks a test result for (not_done), in category order — the test that would confirm the
+    diagnosis first. A criterion the record does not address, or the two runs disagreed on,
+    gives no line.
     """
     ddx_item: DDxItem = state["ddx_item"]
+    rows = state.get("record_rows")
+    if rows is not None:
+        return {
+            "workup_gaps": [
+                WorkupGap(
+                    diagnosis_name=ddx_item.diagnosis_name,
+                    missing_item=line["test"],
+                    recommended_action=f"Obtain: {line['test']}",
+                    criterion=line["criterion"],
+                    category=line["category"],
+                )
+                for line in record_judge.workup_lines(rows)
+            ]
+        }
     result: VerificationRecord = state["verification_result"]
     # A direction-only criterion (no number) is unconfirmed by rule, so no test would settle it; a
     # not_applicable one does not concern this patient. Neither is a gap.

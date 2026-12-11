@@ -1,0 +1,15 @@
+Below is the full text of one published case report. List the findings of the patient or patients it
+reports that a clinician could look for in the record of another, living patient suspected of the diagnosis named
+below.
+- One finding per item: an exposure, a symptom, a sign, a laboratory result, an imaging finding, a histology
+  finding of a biopsy, or a step of the course. State the finding and its direction or pattern. Give a number only
+  where the report presents it as the level that mattered.
+- kind diagnostic_basis is the test result or finding by which the report established the diagnosis.
+- Only what the reported patients themselves had. Sections that review other patients or the literature are
+  background, not findings.
+- Leave out findings made only at autopsy, the treatment given, the outcome, the authors' conclusions, and details
+  that only say who the patient was (age, sex, unrelated history).
+- A finding states a result or an observation. That a test, an imaging study or a procedure was performed is not a
+  finding; its result is.
+- Each item quotes the words of the report that state the finding, copied verbatim from it.
+Output the JSON only.

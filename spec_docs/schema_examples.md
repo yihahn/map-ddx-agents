@@ -79,3 +79,33 @@
   "recommended_action": "IL-6 lab"
 }
 ```
+
+### module3_evidence 연결 이후의 추가 필드 (2026-11-23)
+
+`WorkupGap.category` — whole-record 판정(`MODULE3_VERIFIER=whole_record`)이 만든 gap에만 그 진단기준의 범주가 들어가고,
+문서별 판정 경로에서는 `null`이다. 한 진단 안의 gap은 범주 순(sufficient → specific → necessary → precondition → exclusion → nonspecific)이다.
+```json
+{
+  "diagnosis_name": "Echovirus 11 infection",
+  "criterion": "Enterovirus RNA detected by RT-PCR in blood, CSF or stool",
+  "missing_item": "Enterovirus RT-PCR (blood/CSF/stool)",
+  "recommended_action": "Obtain: Enterovirus RT-PCR (blood/CSF/stool)",
+  "category": "sufficient"
+}
+```
+
+`06_verification_log.json`의 행에 `verifier: "whole_record"`와 `rows`(기준별 판정 행: `detail`, `runs`, `evidence`, `counter`, `missing_test`, `run_errors`)가 붙고,
+`02_criteria_log.json`의 행에 표준명 재검색을 시도했을 때 `standard_name`(`searched_as`, `ontology`, `fit`, `use`, `criteria`, `source_doc`)이 붙는다.
+
+`09_case_profiles.json` (`MODULE3_CASE_PROFILES=on` 실행에만) — 기준 없는 최종 진단마다 하나:
+```json
+{
+  "name": "Copper hypersensitivity",
+  "read_from": "full_text",
+  "basis": "...",
+  "n_reports": 5,
+  "pmids": ["12345678"],
+  "rows": [ { "criterion": "...", "category": "specific", "detail": "supported", "evidence": [ { "doc_id": "20240411/lab.csv", "quote": "..." } ] } ],
+  "workup": [ { "test": "...", "criterion": "...", "category": "specific" } ]
+}
+```

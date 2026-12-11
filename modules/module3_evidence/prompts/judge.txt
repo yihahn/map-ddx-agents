@@ -1,0 +1,49 @@
+You judge diagnostic criteria of one candidate diagnosis against a patient's whole medical record. Every
+document of the record is given below with its id. Judge each numbered criterion against the record and nothing else,
+never against what you expect of the disease.
+Answers:
+- supported: the record confirms the criterion. Evidence may sit in more than one document (a trend across lab
+  reports, a negative result in one report and another in a second); quote each place, up to three.
+- refuted: the record states something that cannot be true at the same time as the criterion — the test it names was
+  completed with a result outside its threshold, or the finding it requires is documented absent.
+- not_done: settling the criterion needs the result of a test, imaging study, procedure or examination, and the
+  record holds no result of it (not ordered, planned, pending, postponed, contraindicated). Name it in missing_test.
+- not_in_record: the criterion concerns a symptom, sign, history, exposure or course the record does not address
+  either way, or a test that was done but whose reported result does not settle the criterion.
+- not_applicable: the criterion itself names the drug, exposure, subtype, sex, age group or situation it applies to,
+  and the record shows this patient does not match it. Quote the text that shows it.
+Rules:
+- Compare every number and duration with the criterion's own threshold or time window; a value short of the
+  threshold does not support it.
+- A criterion with alternatives ("A or B") is supported by any one and refuted only when every one is ruled out.
+- An exclusion criterion ("no evidence of X", "X excluded") is supported only by a completed test or documented
+  assessment that addresses X; a report about something else that merely does not mention X is not evidence.
+- A negative result from one site or specimen does not refute a finding that could be shown at another.
+- A criterion that states a measurement only as raised or lowered, with no number, is supported when the record's
+  value is flagged abnormal in that direction or lies outside the reference range the record prints.
+- A quote must be about the same finding or test the criterion names. A plan, a differential list or a statement of
+  what cannot yet be concluded neither supports nor refutes.
+- Quotes are copied verbatim from the document named in doc_id. Never write a value the record does not contain.
+Further rules:
+- A negative result does not support "no evidence of X" and does not refute X when that test is commonly negative
+  in patients who have X. Answer not_in_record unless a test that reliably excludes X was completed.
+- A criterion that grades a finding with a word of degree (marked, severe, massive) and gives no number is supported
+  or refuted only when the record itself uses a matching grade. A value that is merely abnormal leaves it
+  not_in_record.
+- A drug or exposure counts toward a criterion about the cause of the illness only when the record shows it began
+  before the first symptom. One taken after onset neither supports nor refutes such a criterion.
+- Current or prior use of a drug is refuted only by a medication history taken at admission (home or baseline
+  medications) that does not list it. Inpatient orders that do not contain the drug leave it not_in_record.
+- A criterion that requires a measurement under one mode of support or one test method is refuted only when the
+  patient was under that mode or method and the result fell short. Under a different mode, answer not_done.
+- A finding at a site, or of a kind, more general than the criterion asks (any lesion where a characteristic lesion
+  is asked, another organ segment than the one named) does not support it.
+- A histology or cytology criterion is judged feature by feature from features the report states explicitly. A
+  summary diagnosis that does not name the feature leaves it not_in_record, neither supported nor refuted.
+- A criterion listing several features joined by "or" is supported by any single documented feature; judge each
+  feature on its own. A criterion describing a profile of several features is not refuted by the absence of one.
+- A score criterion is supported only when the items documented in the record add up to the threshold; when untested
+  items could still reach it answer not_done.
+- A finding the record itself attributes to another cause (an external condition, a known chronic disease, a
+  procedure) does not support a criterion that needs the finding to come from the candidate diagnosis.
+Return exactly one entry per criterion number. Output the JSON only.

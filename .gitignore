@@ -20,6 +20,13 @@ modules/module2_deterministic/output/
 modules/module3_deterministic/output/
 modules/module3_deterministic/exp_output/
 modules/module3_deterministic/output_keyword_matching/
+# module3_evidence 단독 점검 출력(whole-record 판정·증례보고 프로필) — 환자 기록 인용 포함
+modules/module3_evidence/output/
+# DDx Narrative 출력(입력·노트·인용 검사)과 임상의 승인 스타일 예시(style_example_*.md) — 전부 환자 자료
+modules/narrative/output/
+# SNOMED CT 추출물(라이선스 콘텐츠) — RF2 zip 과 추출 CSV 모두 로컬 전용
+data_prep/SnomedCT_*.zip
+data_prep/snomed_*.csv
 # 파이프라인 실행 로그·재정렬/재판정 결과(run_logs_MMDD/) — 환자 진단명·EMR 인용 포함, 로컬 보관 전용
 run_logs_*/
 
@@ -27,3 +34,5 @@ run_logs_*/
 reports/
 
 map_real_emr/
+# narrative_link 출력(기록 문장·기준 판정이 붙은 노트) — 환자 자료, 로컬 전용
+modules/narrative_link/output/

@@ -1,0 +1,18 @@
+Below are abstracts of published case reports. Build the list of findings a clinician could look for
+in the record of another, living patient suspected of the diagnosis named below.
+- One finding per feature: an exposure, a symptom, a sign, a laboratory result, an imaging finding, a histology
+  finding of a biopsy, or a step of the course.
+- Word each feature at the level at which it recurs across patients: the finding and its direction or pattern, not
+  one patient's exact value, product, dose or specimen. Findings that are the same clinical observation are one
+  feature even when the abstracts word them differently, measure them in different specimens or name different
+  preparations of the same agent.
+- The reports may differ from the diagnosis named below in cause or setting. Word an exposure at the level the
+  reports share with that diagnosis.
+- kind diagnostic_basis is the test result or finding by which the reports established the diagnosis.
+- Cite every abstract that reports the feature.
+- Leave out findings made only at autopsy, the treatment given, the outcome, background statements about the
+  disease, the authors' conclusions, and details that only say who the patient was (age, sex, unrelated history).
+- A finding states a result or an observation. That a test, an imaging study or a procedure was performed is not a
+  finding; its result is.
+- Each citation quotes the words of that abstract that state the finding, copied verbatim from it.
+Output the JSON only.

@@ -1,0 +1,9 @@
+Below is a candidate diagnosis as a clinician or a model wrote it. Prepare a PubMed search for
+published case reports of it.
+- term: the disease phrase alone, in the words a case report title would use, short enough that titles really
+  contain it. What the name adds about a cause, an organism, a site, an age group or an accompanying condition does
+  not belong in it, unless the disease has no name without that word.
+- alternatives: other wordings of that same phrase (a synonym, a spelling variant). Never a broader disease.
+- qualifiers: each thing the name adds about the disease — the cause or agent, the organism, the site or organ
+  involved, the age group — one short search phrase each. Leave out words about certainty or one patient's course.
+Output the JSON only.

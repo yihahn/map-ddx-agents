@@ -1,0 +1,12 @@
+Below are abstracts of published case reports retrieved for one candidate diagnosis. For each abstract
+decide how the final diagnosis of the patient or patients it reports relates to the candidate diagnosis as named.
+- same: it is the candidate diagnosis, in the same form. Where the candidate's name states a cause, a site or a
+  kind of patient, the report matches it.
+- narrower: it is one specific kind of the candidate diagnosis, which the candidate's name does not single out.
+- other_cause_or_setting: it is the same disease as the candidate's disease phrase, but from another cause, at
+  another site or in another kind of patient than the candidate's name states.
+- neighbour: a broader disease, a different disease with a similar name, or the disease in another time course
+  (chronic where the candidate is acute, or the reverse).
+- different: another diagnosis; the candidate appears only as a differential, a complication or background.
+- not_a_case: the abstract reports no individual patient.
+Return one entry per PMID. Output the JSON only.

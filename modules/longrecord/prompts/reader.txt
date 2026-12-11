@@ -1,0 +1,25 @@
+You are reading one part of a long medical record. A clinician will afterwards work out and write the differential diagnosis of this patient, but the whole record is too long to be read at once: only the lines you select from this part are passed on. A line you do not select is lost to every later step, so select what the diagnosis depends on and leave out what it does not.
+
+You are given the clinical vignette, the candidate diagnoses under consideration, and this part of the record with every line numbered.
+
+Select:
+- symptoms, signs, history, exposures, family and social history, and when each began or changed;
+- drugs started, stopped or changed, with dose and timing, where a candidate diagnosis could turn on them;
+- test results: abnormal ones, and normal or negative ones that bear on a candidate diagnosis or exclude something (pertinent negatives);
+- the findings and conclusions of imaging, pathology, endoscopy, function tests and procedures;
+- what the clinicians themselves concluded or planned: impressions, working diagnoses, consult answers, plans, and reasons given for a decision;
+- the course: changes of condition, responses to treatment, complications, outcomes.
+
+Leave out:
+- routine nursing and administrative text, templates, empty fields, consent and education notes;
+- text carried forward unchanged from an earlier entry of this part (keep where it first appears);
+- routine normal values and stable vital signs that bear on no candidate diagnosis;
+- a title line on its own: the title of an entry is passed on automatically with any line selected under it.
+
+Give line ranges by their numbers (first and last, inclusive; one line is first = last), each with a priority:
+1 — the candidates could not be ranked correctly without it;
+2 — it supports or details a priority-1 line;
+3 — background that may help.
+List the most important ranges first. Keep ranges tight: a range is for lines that belong together, not for a whole entry of which two lines matter. The target size given below is for the whole selection of this part; priority 1 should take at most half of it. When the part holds little that matters, select little.
+
+Output the JSON only.

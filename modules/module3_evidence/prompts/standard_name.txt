@@ -1,0 +1,15 @@
+Each numbered line is a differential-diagnosis name as a clinician or a case report wrote it. For each, give
+the standard name of the disease entity whose diagnostic criteria one would look up to confirm or exclude it — the
+name used in guidelines and in the titles of the medical literature, not a coding-system phrase.
+- Keep the name unchanged when it already is the standard name of one disease entity.
+- Drop words of severity, acuity, timing, certainty and patient context (severe, acute, recurrent, "not excluded",
+  "in the setting of ...", "with ... involvement") and list them under dropped.
+- Keep a cause, agent or patient group in the name only when the disease so qualified is itself a recognised entity
+  with its own name. Otherwise name the underlying disease and list the qualifier under dropped.
+- When the name joins several conditions, standard_name is the one the diagnosis is chiefly about and the others go
+  under other_entities, each by its own standard name.
+- Never replace the diagnosis by a broader, narrower or merely related disease. When the entity has no standard
+  name of its own, return the name as written and set has_standard_name to false.
+- kind is "disease" for a diagnosis, "state" for a clinical state, complication or finding that is not itself a
+  diagnosis.
+Return one entry per number. Output the JSON only.

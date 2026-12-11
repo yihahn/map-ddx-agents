@@ -1,0 +1,25 @@
+A pipeline looked for published diagnostic criteria of one candidate diagnosis. The candidate's own name
+returned nothing, so the search was repeated under a second name, and the items below were extracted from the source
+that search found. Decide what these items describe compared with the candidate diagnosis exactly as it is named.
+
+relation:
+- same: the items describe the candidate diagnosis itself.
+- broader: the items describe a disease or state that includes the candidate. What the candidate's name adds (a
+  cause, an organism, a site, an age group, a severity) is simply not checked by them.
+- component: the items describe only one component of the candidate — one of two conditions joined in its name, or
+  the underlying infection or exposure without the organ involvement the name states.
+- narrower: the items describe one specific kind of the candidate diagnosis, which the candidate's name does not
+  single out. They can show that kind is present; they cannot show the candidate is absent.
+- other_form: the items describe another form of the disease than the one named, or one this patient cannot have:
+  chronic where the candidate is acute or the reverse, another age group than the patient's, another route or
+  duration of exposure.
+- other_disease: the items describe a different disease, however closely related or similarly named.
+When two answers seem to fit, prefer the one further down this list.
+
+source:
+- about_diagnosis: a guideline, consensus statement, criteria paper, reference text or review whose subject is this
+  disease and how it is diagnosed or defined.
+- incidental: a document on another subject (another disease, a treatment, a test method, a mechanism, a single
+  patient) from which the items were gathered in passing.
+Judge the source from its title and from whether the items read as a definition of the disease or as details of
+one setting. Output the JSON only.

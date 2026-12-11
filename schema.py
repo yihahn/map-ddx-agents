@@ -22,3 +22,4 @@ class WorkupGap(BaseModel):
     criterion: Optional[str] = None    # 이 gap을 만든, 확인되지 않은 진단기준
     missing_item: str
     recommended_action: str
+    category: Optional[str] = None     # 그 진단기준의 범주 (whole-record 판정에서만 채움, module3_evidence)

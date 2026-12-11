@@ -6,6 +6,7 @@ from langfuse.langchain import CallbackHandler
 
 from ..backends import ACTIVE, BACKENDS, REASONING_EFFORT, THINKING
 from ..throttle import llm_http_client
+from ..thinking_fallback import ThinkingFallbackChatOpenAI
 
 # Input: none (reads LLM/Langfuse credentials from the repo-root .env). Output: a shared
 # ChatOpenAI client bound to the self-hosted LLM endpoint, and a Langfuse CallbackHandler
@@ -50,7 +51,7 @@ Langfuse()
 
 def get_llm(temperature: float = 0.0) -> ChatOpenAI:
     backend = BACKENDS[ACTIVE]
-    return ChatOpenAI(
+    return ThinkingFallbackChatOpenAI(
         model=backend.model,
         base_url=backend.base_url,
         api_key=backend.api_key,

@@ -1,5 +1,6 @@
 import argparse
 import json
+import os
 from datetime import datetime
 from pathlib import Path
 
@@ -18,7 +19,10 @@ from .llm import get_langfuse_handler
 # Algorithm: locate the latest modules/module{1,2}_deterministic/output/<PID>_*/ run, load their
 # final DDx JSON back into DDxItem, create a fresh output/<PID>_<timestamp>/ directory, and invoke
 # module3_app with a Langfuse callback; --limit is applied to the merged list by truncating
-# prelim_ddx_list before fan-out, so the verification work stays proportional to it.
+# prelim_ddx_list before fan-out, so the verification work stays proportional to it. With
+# MODULE3_CASE_PROFILES=on (off by default; skipped on a --limit run) a step outside the graph then
+# builds a case-report profile for each final diagnosis still without criteria and judges it
+# against the record (modules/module3_evidence/case_profile) -> 09_case_profiles.json.
 
 # How many branches may run at once — the active backend's own capacity (modules/backends.py): 12
 # on gpu200, 2 on infer:11239, which refuses a third request in flight with 429. Fan-out here is
@@ -29,6 +33,23 @@ from .llm import get_langfuse_handler
 MODULES_DIR = Path(__file__).resolve().parents[1]
 MODULE1_OUTPUT = MODULES_DIR / "module1_deterministic" / "output"
 MODULE2_OUTPUT = MODULES_DIR / "module2_deterministic" / "output"
+# Off by default: a diagnosis met for the first time costs about two request-hours
+# (modules/module3_evidence/README.md); profiles are kept by diagnosis name and reused.
+CASE_PROFILES = os.environ.get("MODULE3_CASE_PROFILES", "off")
+
+
+def _case_profiles(patient_id: str, run_dir: Path, result: dict) -> list[dict]:
+    """The case-report step after the run (INTEGRATE.md §5): for the final-list diagnoses whose
+    criteria list is still empty, in final rank order, a profile from published case reports judged
+    against the whole record. Written to 09_case_profiles.json, [] when no diagnosis qualifies."""
+    from ..module3_evidence import case_profile, record_judge
+
+    counts = {log["diagnosis_name"]: log.get("criteria_count", 0) for log in result.get("criteria_log") or []}
+    names = [i.diagnosis_name for i in result["final_ddx_list"] if not counts.get(i.diagnosis_name)]
+    results = case_profile.run_patient(patient_id, names, record_judge.documents_of(patient_id)) if names else []
+    (run_dir / "09_case_profiles.json").write_text(
+        json.dumps(results, ensure_ascii=False, indent=2), encoding="utf-8")
+    return results
 
 
 def _latest_output(output_dir: Path, patient_id: str, filename: str) -> list[DDxItem] | None:
@@ -50,7 +71,7 @@ def run(patient_id: str, limit: int | None = None) -> dict:
     run_dir = OUTPUT_DIR / f"{patient_id}_{timestamp}"
     run_dir.mkdir(parents=True)
 
-    return module3_app.invoke(
+    result = module3_app.invoke(
         {
             "patient_id": patient_id,
             "run_dir": str(run_dir),
@@ -60,6 +81,9 @@ def run(patient_id: str, limit: int | None = None) -> dict:
         },
         config={"callbacks": [get_langfuse_handler()], "max_concurrency": MAX_CONCURRENCY},
     )
+    if CASE_PROFILES == "on" and limit is None:
+        result["case_profiles"] = _case_profiles(patient_id, run_dir, result)
+    return result
 
 
 def main() -> None:
@@ -81,6 +105,8 @@ def main() -> None:
     print(f"Filtered on medication ({len(drug_filtered)}, in medication_filtered_ddx_list.json): "
           f"{', '.join(f'{i.diagnosis_name} [{reasons.get(i.diagnosis_name)}]' for i in drug_filtered) or 'none'}")
     print(f"Workup gaps: {len(result['final_gap_list'])}")
+    if "case_profiles" in result:
+        print(f"Case-report profiles (09_case_profiles.json): {len(result['case_profiles'])} diagnoses without criteria")
 
     # How hard each branch actually looked. A diagnosis judged off two lookups was not really
     # checked against the record, and nothing else printed here would say so.

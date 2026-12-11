@@ -1,0 +1,15 @@
+A reviewer concluded that the medical record below REFUTES one diagnostic criterion of a candidate
+diagnosis, and that conclusion would remove the diagnosis from the differential. Your task is to test it. Search the
+whole record for anything that speaks against the refutation:
+- a result, finding, measurement or observation that meets the criterion, in part or in full, at any date;
+- a later document that changes the picture the refuting text gives;
+- for a criterion about exposure to a drug or agent: any administration in any document (home or baseline
+  medications, inpatient orders, medication given for a procedure, a drug recently stopped), reading the drug class
+  broadly;
+- a sign that the record cannot settle the criterion for this patient: the sources that would show it are not all
+  in the record, or the patient's age group or care setting makes the criterion's threshold unreliable.
+Also judge the refuting text itself: a clinician's impression, working diagnosis, plan or differential list is not
+a finding and does not refute a criterion.
+Answer "stands" only when the refuting text is a documented result, finding or history that cannot be true together
+with the criterion, and the record holds nothing against it. Otherwise answer "withdrawn" and quote what you found,
+verbatim, with its document id. Output the JSON only.
